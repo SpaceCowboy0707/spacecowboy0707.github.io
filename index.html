@@ -1081,6 +1081,18 @@ h1 .thin{ color:var(--ink-2); font-weight:500; }
   }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
 
   addEventListener('resize', setMode);
+  // In full-page mode the track is moved with transforms, so the page itself
+  // must never scroll. Opening a deep link (e.g. /#resume) can make the browser
+  // scroll <body> to the anchor anyway, shifting everything by a screen and
+  // showing a blank panel; undo any such scroll.
+  const pinScroll = () => {
+    if (!fp) return;
+    if (document.body.scrollTop) document.body.scrollTop = 0;
+    if (document.documentElement.scrollTop) document.documentElement.scrollTop = 0;
+  };
+  document.body.addEventListener('scroll', pinScroll, { passive: true });
+  addEventListener('scroll', pinScroll, { passive: true });
+  addEventListener('load', pinScroll);
   addEventListener('scroll', () => { if (!fp) nav.classList.toggle('scrolled', scrollY > 24); }, { passive: true });
 
   /* ---------- magnetic hover ---------- */
