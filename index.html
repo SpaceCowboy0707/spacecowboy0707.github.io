@@ -257,6 +257,9 @@ h1{
   line-height:1.12; letter-spacing:-0.01em;
 }
 h1 .thin{ color:var(--ink-2); font-weight:500; }
+/* cap the headline to its column so "quiet, well-made" stays on one line */
+.hero-grid > div:first-child{ container-type:inline-size; }
+.hero-grid h1{ font-size:min(clamp(36px, 5.4vw, 74px), 12.6cqi); }
 .hero-role{ margin-top:24px; font-size:17px; color:var(--ink-2); max-width:46ch; }
 .hero-role strong{ color:var(--ink); font-weight:600; }
 
@@ -348,6 +351,7 @@ h1 .thin{ color:var(--ink-2); font-weight:500; }
 /* short laptop screens: tighten vertical rhythm */
 @media (max-height:880px){
   h1{ font-size:clamp(32px, 4.6vw, 58px); }
+  .hero-grid h1{ font-size:min(clamp(32px, 4.6vw, 58px), 12.6cqi); }
   .hero-role{ margin-top:16px; font-size:15.5px; }
   .spec{ margin-top:22px; font-size:11.5px; }
   .spec div{ padding:7px 0; }
@@ -1013,7 +1017,12 @@ h1 .thin{ color:var(--ink-2); font-weight:500; }
   addEventListener('wheel', (e) => {
     if (!fp) return;
     if (Math.abs(e.deltaY) < 8) return;
-    if (innerCanScroll(e.deltaY)) return;
+    if (innerCanScroll(e.deltaY)){
+      // pointer outside the scrollable column: scroll it for the user
+      const inner = panels[idx].querySelector('.panel-inner');
+      if (!inner.contains(e.target)){ e.preventDefault(); inner.scrollBy({ top: e.deltaY }); }
+      return;
+    }
     e.preventDefault();
     if (locked) return;
     go(idx + (e.deltaY > 0 ? 1 : -1));
@@ -1055,14 +1064,19 @@ h1 .thin{ color:var(--ink-2); font-weight:500; }
     } else {
       track.style.transform = '';
       panels.forEach(p => p.classList.remove('passed'));
-      panels.forEach(p => p.querySelectorAll('.rv').forEach(el => io.observe(el)));
+      // a .mask-in child starts fully clipped by its .mask wrapper, so the
+      // observer would never see it intersect; watch the wrapper instead
+      panels.forEach(p => p.querySelectorAll('.rv').forEach(el => io.observe(el.closest('.mask') || el)));
     }
     syncUI();
   }
 
   const io = new IntersectionObserver((entries) => {
     entries.forEach(e => {
-      if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); }
+      if (!e.isIntersecting) return;
+      const t = e.target;
+      (t.classList.contains('mask') ? t.querySelectorAll('.rv') : [t]).forEach(el => el.classList.add('in'));
+      io.unobserve(t);
     });
   }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
 
@@ -1133,7 +1147,7 @@ h1 .thin{ color:var(--ink-2); font-weight:500; }
   if (hashIdx > 0) idx = hashIdx;
   setMode();
   if (!fp){
-    panels.forEach(p => p.querySelectorAll('.rv').forEach(el => io.observe(el)));
+    panels.forEach(p => p.querySelectorAll('.rv').forEach(el => io.observe(el.closest('.mask') || el)));
     if (hashIdx > 0) panels[idx].scrollIntoView();
   } else if (hashIdx > 0){
     go(hashIdx, true);
